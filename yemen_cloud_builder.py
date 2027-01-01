@@ -384,7 +384,7 @@ def find_latest_ecmwf_run(max_step: int, pref_res: str = "0p1") -> Tuple[str, st
     res_candidates = [pref_res] if pref_res == "0p25" else [pref_res, "0p25"]
 
     for rc in res_candidates:
-        for bh in range(6, 54):
+        for bh in range(5, 54):
             cand = (now_u - timedelta(hours=bh)).replace(minute=0, second=0, microsecond=0)
             if cand.hour not in ((0, 12) if need_15d else (0, 6, 12, 18)):
                 continue
@@ -1201,13 +1201,14 @@ def main() -> None:
         f"### أحدث حزم الطقس التلقائية فائقة الدقة — آخر بناء: `{now_ye}`",
         f"- زمن البناء السحابي الكلي: **{manifest['build_seconds']} ثانية**",
         "",
-        "| الملف | الوصف | النماذج | الشبكة | الخطوات | الحجم | رابط |",
-        "| :--- | :--- | :--- | :--- | :---: | :---: | :--- |",
+        "| الملف | الوصف | النماذج | دورة المصدر (UTC) | الشبكة | الخطوات | الحجم | رابط |",
+        "| :--- | :--- | :--- | :---: | :--- | :---: | :---: | :--- |",
     ]
     for it in manifest_items:
         url = f"https://github.com/{repo_slug}/releases/download/latest/{it['file']}"
+        init_disp = it.get("init_time_utc", "-").replace("T", " ").replace(":00Z", "Z")
         notes.append(
-            f"| `{it['file']}` | {it['title_ar']} | {', '.join(it['models'])} | {it['grid']} | {it['steps']} | **{it['size_mb']} MB** | [تنزيل]({url}) |"
+            f"| `{it['file']}` | {it['title_ar']} | {', '.join(it['models'])} | `{init_disp}` | {it['grid']} | {it['steps']} | **{it['size_mb']} MB** | [تنزيل]({url}) |"
         )
     if errors:
         notes.append("")
