@@ -1,0 +1,89 @@
+name: Build Yemen Weather Data
+
+on:
+  schedule:
+    - cron: '30 6 * * *'
+    - cron: '30 12 * * *'
+    - cron: '30 18 * * *'
+    - cron: '30 0 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-weather-latest
+  cancel-in-progress: false
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Cache DWD ICON grid coordinates
+        uses: actions/cache@v4
+        with:
+          path: .icon_cache
+          key: dwd-icon-r03b07-coords-v1
+
+      - name: Install system GRIB2 libraries
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libeccodes0 libeccodes-dev libaec0 libaec-dev
+
+      - name: Install Python packages
+        run: |
+          python -m pip install --upgrade pip -q
+          pip install -q requests numpy scipy xarray cfgrib eccodes
+
+      - name: Build weather json.gz bundles
+        env:
+          PYTHONUNBUFFERED: '1'
+        run: |
+          python yemen_cloud_builder.py --out-dir dist --ecmwf-resol 0p1 --workers 8 --days 15 --cfs-mode daily --icon-cache-dir .icon_cache
+
+      - name: Publish permanent latest Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="latest"
+          TITLE="Latest Yemen Weather Data"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "$TITLE" --notes-file dist/RELEASE_NOTES.md
+            gh release upload "$TAG" dist/*.json.gz dist/manifest.json --clobber
+          else
+            gh release create "$TAG" dist/*.json.gz dist/manifest.json --title "$TITLE" --notes-file dist/RELEASE_NOTES.md --latest
+          fi
+
+      - name: Publish CORS-free data to gh-pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          rm -rf /tmp/gh_pages_deploy
+          mkdir -p /tmp/gh_pages_deploy/data
+          cp dist/*.json.gz dist/manifest.json /tmp/gh_pages_deploy/data/
+          if [ -f "ecmwf_9km_yemen_viewer.html" ]; then
+            cp ecmwf_9km_yemen_viewer.html /tmp/gh_pages_deploy/index.html
+          fi
+          cd /tmp/gh_pages_deploy
+          touch .nojekyll
+          git init -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Update weather data $(date -u +'%Y-%m-%d %H:%MZ')"
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
+
+      - name: Verify generated files
+        run: |
+          ls -lh dist/
+          cat dist/manifest.json
