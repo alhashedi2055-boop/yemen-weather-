@@ -1,483 +1,76 @@
 name: Build Yemen Weather Data
-
-
 ​on:
-
-
 schedule:
-
-
-# فحص ذكي عند الدقيقة 45 من كل ساعة داخل نوافذ صدور دورات النماذج (00Z, 06Z, 12Z, 18Z)
-
-
-- cron: '45 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23 * * *'
-
-
+- cron: '30 6 * * *'
+- cron: '30 12 * * *'
+- cron: '30 18 * * *'
+- cron: '30 0 * * *'
 workflow_dispatch:
-
-
 ​permissions:
-
-
 contents: write
-
-
 ​concurrency:
-
-
 group: build-weather-latest
-
-
 cancel-in-progress: false
-
-
 ​jobs:
-
-
 build-and-publish:
-
-
 runs-on: ubuntu-latest
-
-
 timeout-minutes: 55
-
-
 ​steps:
-
-
 - name: Checkout repository
-
-
 uses: actions/checkout@v4
-
-
 ​- name: Set up Python 3.11
-
-
 uses: actions/setup-python@v5
-
-
 with:
-
-
 python-version: '3.11'
-
-
-​- name: Check if a newer cycle is available (ECMWF / GFS / ICON / CFSv2)
-
-
-id: check_run
-
-
-run: |
-
-
-python3 - <<'PY'
-
-
-import json, os, re, urllib.request
-
-
-from datetime import datetime, timedelta, timezone
-
-
-​repo = os.environ.get("GITHUB_REPOSITORY", "")
-
-
-last_inits = {}
-
-
-if repo:
-
-
-try:
-
-
-url = f"https://github.com/{repo}/releases/download/latest/manifest.json"
-
-
-req = urllib.request.Request(url, headers={"User-Agent": "YemenWeatherCheck/2.0"})
-
-
-with urllib.request.urlopen(req, timeout=10) as r:
-
-
-man = json.loads(r.read().decode("utf-8"))
-
-
-for f in man.get("files", []):
-
-
-init = f.get("init_time_utc", "")
-
-
-for m in f.get("models", []):
-
-
-if init and (m not in last_inits or init > last_inits[m]):
-
-
-last_inits[m] = init
-
-
-except Exception:
-
-
-pass
-
-
-​def head_ok(url, timeout=8):
-
-
-try:
-
-
-req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "YemenWeatherCheck/2.0"})
-
-
-with urllib.request.urlopen(req, timeout=timeout) as r:
-
-
-return r.status == 200
-
-
-except Exception:
-
-
-return False
-
-
-​now_u = datetime.now(timezone.utc)
-
-
-latest = {}
-
-
-​# 1. ECMWF (Google Cloud)
-
-
-for bh in range(4, 36):
-
-
-c = (now_u - timedelta(hours=bh)).replace(minute=0, second=0, microsecond=0)
-
-
-if c.hour not in (0, 6, 12, 18): continue
-
-
-ymd, hh = c.strftime("%Y%m%d"), f"{c.hour:02d}"
-
-
-if head_ok(f"https://storage.googleapis.com/ecmwf-open-data/{ymd}/{hh}z/ifs/0p1/oper/{ymd}{hh}0000-144h-oper-fc-sfc.index"):
-
-
-latest["ecmwf"] = c.strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-break
-
-
-​# 2. NOAA GFS 0.25°
-
-
-for bh in range(3, 30):
-
-
-c = (now_u - timedelta(hours=bh)).replace(minute=0, second=0, microsecond=0)
-
-
-if c.hour not in (0, 6, 12, 18): continue
-
-
-ymd, hh = c.strftime("%Y%m%d"), f"{c.hour:02d}"
-
-
-if head_ok(f"https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.{ymd}/{hh}/atmos/gfs.t{hh}z.pgrb2.0p25.f360.idx"):
-
-
-latest["gfs"] = c.strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-break
-
-
-​# 3. DWD ICON Global v1
-
-
-try:
-
-
-req = urllib.request.Request("https://opendata.dwd.de/weather/nwp/v1/m/icon/p/TOT_PREC/r/", headers={"User-Agent": "YemenWeatherCheck/2.0"})
-
-
-with urllib.request.urlopen(req, timeout=10) as r:
-
-
-html = r.read().decode("utf-8", errors="ignore")
-
-
-toks = sorted(set(re.findall(r'href="(\d{4}-\d{2}-\d{2}T\d{2}(?::|%3A)00)/?"', html)), reverse=True)
-
-
-for tok in toks[:4]:
-
-
-enc = tok.replace(":", "%3A")
-
-
-if head_ok(f"https://opendata.dwd.de/weather/nwp/v1/m/icon/p/TOT_PREC/r/{enc}/s/PT072H00M.grib2"):
-
-
-dt = datetime.strptime(tok.replace("%3A", ":"), "%Y-%m-%dT%H:%M").replace(tzinfo=timezone.utc)
-
-
-latest["icon"] = dt.strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-break
-
-
-except Exception:
-
-
-pass
-
-
-​# 4. NOAA CFSv2 (45d)
-
-
-for bh in range(6, 72, 6):
-
-
-c = (now_u - timedelta(hours=bh)).replace(minute=0, second=0, microsecond=0)
-
-
-if c.hour not in (0, 6, 12, 18): continue
-
-
-ymd, hh = c.strftime("%Y%m%d"), f"{c.hour:02d}"
-
-
-if head_ok(f"https://noaa-cfs-pds.s3.amazonaws.com/cfs.{ymd}/{hh}/time_grib_01/prate.01.{ymd}{hh}.daily.grb2.idx"):
-
-
-latest["cfsv2"] = c.strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-break
-
-
-​newer = [m for m, ts in latest.items() if ts != last_inits.get(m, "")]
-
-
-print("Latest:", latest)
-
-
-print("Last built:", last_inits)
-
-
-print("Newer models:", newer or "none")
-
-
-​force = os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch"
-
-
-should = force or bool(newer) or not latest
-
-
-with open(os.environ["GITHUB_OUTPUT"], "a") as out:
-
-
-out.write(f"should_build={'true' if should else 'false'}\n")
-
-
-PY
-
-
-​- name: Skip build (already up to date)
-
-
-if: steps.check_run.outputs.should_build == 'false'
-
-
-run: echo "✅ جميع النماذج الأربعة محدّثة على أحدث دورة — لا حاجة لإعادة البناء."
-
-
 ​- name: Cache DWD ICON grid coordinates
-
-
-if: steps.check_run.outputs.should_build == 'true'
-
-
 uses: actions/cache@v4
-
-
 with:
-
-
 path: .icon_cache
-
-
 key: dwd-icon-r03b07-coords-v1
-
-
 ​- name: Install system GRIB2 libraries
-
-
-if: steps.check_run.outputs.should_build == 'true'
-
-
 run: |
-
-
 sudo apt-get update -qq
-
-
 sudo apt-get install -y -qq libeccodes0 libeccodes-dev libaec0 libaec-dev
-
-
 ​- name: Install Python packages
-
-
-if: steps.check_run.outputs.should_build == 'true'
-
-
 run: |
-
-
 python -m pip install --upgrade pip -q
-
-
 pip install -q requests numpy scipy xarray cfgrib eccodes
-
-
 ​- name: Build weather json.gz bundles
-
-
-if: steps.check_run.outputs.should_build == 'true'
-
-
 env:
-
-
 PYTHONUNBUFFERED: '1'
-
-
 run: |
-
-
 python yemen_cloud_builder.py --out-dir dist --ecmwf-resol 0p1 --workers 8 --days 15 --cfs-mode daily --icon-cache-dir .icon_cache
-
-
 ​- name: Publish permanent latest Release
-
-
-if: steps.check_run.outputs.should_build == 'true'
-
-
 env:
-
-
 GH_TOKEN: ${{ github.token }}
-
-
 run: |
-
-
 TAG="latest"
-
-
 TITLE="Latest Yemen Weather Data"
-
-
 if gh release view "$TAG" >/dev/null 2>&1; then
-
-
 gh release edit "$TAG" --title "$TITLE" --notes-file dist/RELEASE_NOTES.md
-
-
 gh release upload "$TAG" dist/.json.gz dist/manifest.json --clobber
-
-
 else
-
-
 gh release create "$TAG" dist/.json.gz dist/manifest.json --title "$TITLE" --notes-file dist/RELEASE_NOTES.md --latest
-
-
 fi
-
-
 ​- name: Publish CORS-free data to gh-pages
-
-
-if: steps.check_run.outputs.should_build == 'true'
-
-
 env:
-
-
 GH_TOKEN: {{ github.token }}
-
-
 run: |
-
-
 rm -rf /tmp/gh_pages_deploy
-
-
 mkdir -p /tmp/gh_pages_deploy/data
-
-
 cp dist/*.json.gz dist/manifest.json /tmp/gh_pages_deploy/data/
-
-
 if [ -f "ecmwf_9km_yemen_viewer.html" ]; then
-
-
 cp ecmwf_9km_yemen_viewer.html /tmp/gh_pages_deploy/index.html
-
-
 fi
-
-
 cd /tmp/gh_pages_deploy
-
-
 touch .nojekyll
-
-
 git init -b gh-pages
-
-
 git config user.name "github-actions[bot]"
-
-
 git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-
 git add -A
-
-
 git commit -m "Update weather data $(date -u +'%Y-%m-%d %H:%MZ')"
-
-
 git push --force "https://x-access-token:${GH_TOKEN}@github.com/{GITHUB_REPOSITORY}.git" gh-pages
-
-
 ​- name: Verify generated files
-
-
-if: steps.check_run.outputs.should_build == 'true'
-
-
 run: |
-
-
 ls -lh dist/
-
-
 cat dist/manifest.json
-
-
