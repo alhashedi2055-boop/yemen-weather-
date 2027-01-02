@@ -1,0 +1,103 @@
+{
+  "generated_utc": "2027-01-02T19:33:38Z",
+  "generated_yemen": "2027-01-02 22:33 GMT+03",
+  "build_seconds": 1190.2,
+  "repo": "alhashedi2055-boop/yemen-weather-",
+  "files": [
+    {
+      "file": "yemen_9km_6d_3h.json.gz",
+      "title_ar": "اليمن 9كم — 6 أيام (كل 3س)",
+      "region": "yemen",
+      "size_mb": 10.77,
+      "raw_mb": 66.72,
+      "models": [
+        "ecmwf"
+      ],
+      "grid": "97x147 (~11km)",
+      "res_km": 11,
+      "steps": 49,
+      "max_step_h": 144,
+      "init_time_utc": "2027-01-02T00:00:00Z"
+    },
+    {
+      "file": "yemen_9km_15d_full.json.gz",
+      "title_ar": "اليمن 9كم — 15 يوماً (كامل)",
+      "region": "yemen",
+      "size_mb": 18.93,
+      "raw_mb": 115.69,
+      "models": [
+        "ecmwf"
+      ],
+      "grid": "97x147 (~11km)",
+      "res_km": 11,
+      "steps": 85,
+      "max_step_h": 360,
+      "init_time_utc": "2027-01-02T00:00:00Z"
+    },
+    {
+      "file": "yemen_gfs_15d_3h.json.gz",
+      "title_ar": "اليمن GFS 25كم — 15 يوماً (كل 3س)",
+      "region": "yemen",
+      "size_mb": 7.09,
+      "raw_mb": 28.41,
+      "models": [
+        "gfs"
+      ],
+      "grid": "39x59 (~28km)",
+      "res_km": 28,
+      "steps": 121,
+      "max_step_h": 360,
+      "init_time_utc": "2027-01-02T12:00:00Z"
+    },
+    {
+      "file": "arabia_hd_0p2_10d.json.gz",
+      "title_ar": "الجزيرة والشام HD (~22كم) — 10 أيام",
+      "region": "arabia_hd",
+      "size_mb": 23.83,
+      "raw_mb": 106.88,
+      "models": [
+        "ecmwf",
+        "gfs"
+      ],
+      "grid": "138x148 (~22km)",
+      "res_km": 22,
+      "steps": 33,
+      "max_step_h": 240,
+      "init_time_utc": "2027-01-02T00:00:00Z"
+    },
+    {
+      "file": "super_region_15d.json.gz",
+      "title_ar": "النطاق الشامل وشرق أفريقيا — 15 يوماً",
+      "region": "super_region",
+      "size_mb": 54.52,
+      "raw_mb": 212.04,
+      "models": [
+        "ecmwf",
+        "gfs"
+      ],
+      "grid": "115x149 (~56km)",
+      "res_km": 56,
+      "steps": 61,
+      "max_step_h": 360,
+      "init_time_utc": "2027-01-02T00:00:00Z"
+    },
+    {
+      "file": "yemen_icon_13km_7d.json.gz",
+      "title_ar": "اليمن ICON الألماني 13كم — 7 أيام",
+      "region": "yemen",
+      "size_mb": 3.34,
+      "raw_mb": 17.47,
+      "models": [
+        "icon"
+      ],
+      "grid": "77x119 (~13km)",
+      "res_km": 13,
+      "steps": 42,
+      "max_step_h": 168,
+      "init_time_utc": "2027-01-02T12:00:00Z"
+    }
+  ],
+  "errors": [
+    "CFSv2 failed: تعذّر العثور على دورة NOAA CFSv2."
+  ]
+}
